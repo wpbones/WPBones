@@ -127,11 +127,45 @@ JSON);
 
     // A direct dependency, or pnpm 12 has no `prettier` binary for the script to run.
     $devDependencies = json_decode((string) file_get_contents($this->fixture . '/package.json'), true)['devDependencies'];
-    $this->assertSame('npm:wp-prettier@3.0.3', $devDependencies['prettier'] ?? null);
+    $this->assertSame('npm:wp-prettier@^3.9.6', $devDependencies['prettier'] ?? null);
 
     $ignore = (string) file_get_contents($this->fixture . '/.prettierignore');
     $this->assertMatchesRegularExpression('#^public/$#m', $ignore, 'format would rewrite the compiled bundles');
     $this->assertMatchesRegularExpression('#^vendor/$#m', $ignore);
+  }
+
+  /**
+   * `@wordpress/scripts` 37 moved `test-unit-js` to Vitest and stopped shipping its Jest config
+   * (`config/jest-unit.config`), so a plugin migrated with the 31 setup had a `yarn test` that
+   * asked for Vitest and a jest.config.js that required a file no longer there. The migration now
+   * writes `test-unit-jest` and the project Jest its vitest-migration guide tests; @babel/core,
+   * dropped with the gulp-era set, has to come back for babel-jest.
+   */
+  public function test_tests_run_on_jest_through_test_unit_jest(): void
+  {
+    $pkg = json_decode((string) file_get_contents($this->fixture . '/package.json'), true);
+    $pkg['devDependencies']['@babel/core'] = '^7.12.0';
+    file_put_contents($this->fixture . '/package.json', json_encode($pkg, JSON_PRETTY_PRINT) . "\n");
+
+    [$status, $output] = $this->migrate();
+
+    $this->assertSame(0, $status, $output);
+    $json = json_decode((string) file_get_contents($this->fixture . '/package.json'), true);
+    $this->assertSame('wp-scripts test-unit-jest', $json['scripts']['test']);
+    $this->assertSame('wp-scripts test-unit-jest --watch', $json['scripts']['test:watch']);
+
+    $dev = $json['devDependencies'];
+    $this->assertSame('^37.2.0', $dev['@wordpress/scripts'] ?? null);
+    $this->assertSame('^30.5.0', $dev['jest'] ?? null);
+    $this->assertSame('^30.5.0', $dev['jest-environment-jsdom'] ?? null);
+    $this->assertSame('^30.5.0', $dev['babel-jest'] ?? null);
+    $this->assertSame('^7.29.0', $dev['@babel/core'] ?? null, 'babel-jest needs @babel/core');
+    $this->assertSame('^8.55.0', $dev['@wordpress/babel-preset-default'] ?? null);
+    $this->assertSame('^14.2.0', $dev['@wordpress/jest-preset-default'] ?? null);
+
+    $jest = (string) file_get_contents($this->fixture . '/jest.config.js');
+    $this->assertStringContainsString("preset: '@wordpress/jest-preset-default'", $jest);
+    $this->assertStringNotContainsString('@wordpress/scripts/config/jest-unit.config', $jest);
   }
 
   public function test_the_success_line_carries_one_check_mark(): void

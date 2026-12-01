@@ -5231,9 +5231,9 @@ namespace Bones {
      *  - Creates webpack.config.js, tsconfig.json, .prettierrc, .prettierignore, jest.config.js
      *  - Rewrites package.json scripts to the unified dev/build/test/format block
      *  - Drops gulp-* and npm-run-all devDependencies
-     *  - Adds the v2 devDependency set (@wordpress/scripts 31+, typescript, glob,
-     *    less/less-loader, webpack-remove-empty-scripts, @wordpress/jest-preset-default,
-     *    @types/react, @types/react-dom, prettier as wp-prettier)
+     *  - Adds the v2 devDependency set (@wordpress/scripts 37+, typescript, glob,
+     *    less/less-loader, webpack-remove-empty-scripts, Jest 30 with the WordPress preset and
+     *    Babel transform, @types/react, @types/react-dom, prettier as wp-prettier)
      *
      * The migration does NOT touch resources/assets/ — the developer's code stays
      * as-is. The printed "Next steps" suggest install/build/test commands using
@@ -5300,8 +5300,9 @@ namespace Bones {
           $pkg['scripts'] = [
             'dev'             => 'wp-scripts start',
             'build'           => 'wp-scripts build',
-            'test'            => 'wp-scripts test-unit-js',
-            'test:watch'      => 'wp-scripts test-unit-js --watch',
+            // Since @wordpress/scripts 37 `test-unit-js` runs Vitest; `test-unit-jest` keeps Jest.
+            'test'            => 'wp-scripts test-unit-jest',
+            'test:watch'      => 'wp-scripts test-unit-jest --watch',
             'format'          => 'wp-scripts format',
             // `wp-scripts format` drops --check and always writes (scripts/format.js, 31.8.0): up to
             // 2.0.12 this "check" rewrote the files, the compiled bundles included, and exited 0.
@@ -5335,18 +5336,26 @@ namespace Bones {
           // v2-required devDeps — always overwritten so an old pinned version
           // (e.g. @wordpress/scripts ^27) is bumped to the range v2 needs.
           $addDevDeps = [
+            // Jest runs through @wordpress/scripts 37's `test-unit-jest`, which wants a project Jest:
+            // this is the combination its vitest-migration guide tests. @babel/core is dropped above
+            // with the gulp-era set and comes back here, since babel-jest needs it.
+            '@babel/core'                      => '^7.29.0',
             '@types/react'                     => '^18.3.0',
             '@types/react-dom'                 => '^18.3.0',
-            '@wordpress/jest-preset-default'   => '^12.44.0',
-            '@wordpress/scripts'               => '^31.7.0',
-            'glob'                             => '^11.0.0',
+            '@wordpress/babel-preset-default'  => '^8.55.0',
+            '@wordpress/jest-preset-default'   => '^14.2.0',
+            '@wordpress/scripts'               => '^37.2.0',
+            'babel-jest'                       => '^30.5.0',
+            'glob'                             => '^13.0.7',
+            'jest'                             => '^30.5.0',
+            'jest-environment-jsdom'           => '^30.5.0',
             'less'                             => '^4.6.4',
             'less-loader'                      => '^12.2.0',
             // format:check runs `prettier` itself, and pnpm 12 links only the binaries of direct
             // dependencies (measured: 12.6.0 answered "prettier: command not found", 10.34.5 did
-            // not). The alias is the one @wordpress/scripts 31 declares, and the one its `format`
+            // not). The alias is the one @wordpress/scripts 37 declares, and the one its `format`
             // asks projects to install.
-            'prettier'                         => 'npm:wp-prettier@3.0.3',
+            'prettier'                         => 'npm:wp-prettier@^3.9.6',
             'typescript'                       => '^5.9.3',
             'webpack-remove-empty-scripts'     => '^1.1.0',
           ];
@@ -5395,6 +5404,7 @@ namespace Bones {
       $this->line(' • Old build:<name> / start:<name> scripts for individual apps are gone — ');
       $this->line('   webpack auto-discovers everything under resources/assets/apps/.');
       $this->line(' • File extensions: .jsx/.tsx files in apps/ are fine; plain .js with JSX must be renamed.');
+      $this->line(' • Node: @wordpress/scripts 37 needs ^22.22.2, ^24.15.0 or 26+ (check with the check-engines script).');
     }
 
     /**
