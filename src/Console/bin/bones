@@ -5280,8 +5280,25 @@ namespace Bones {
         '.prettierignore'   => 'prettierignore',
         'jest.config.js'    => 'jest-config',
       ];
+      // The jest.config.js the v2 stub wrote up to 3.4 requires @wordpress/scripts/config/jest-unit.config,
+      // which @wordpress/scripts 37 no longer ships: kept as it was, a re-run left `test` failing with
+      // MODULE_NOT_FOUND. Replaced when untouched, flagged when customised.
+      $previousJestConfig = "const defaultConfig = require('@wordpress/scripts/config/jest-unit.config');\n\nmodule.exports = {\n  ...defaultConfig,\n  testMatch: ['**/__tests__/**/*.{ts,tsx,js,jsx}', '**/*.{test,spec}.{ts,tsx,js,jsx}'],\n  moduleDirectories: ['node_modules', 'resources/assets'],\n};\n";
       foreach ($configs as $file => $stub) {
         if (file_exists($file)) {
+          if ($file === 'jest.config.js') {
+            $current = str_replace("\r\n", "\n", (string) file_get_contents($file));
+            // rtrim: an editor may have added or dropped the final newline.
+            if (rtrim($current) === rtrim($previousJestConfig)) {
+              file_put_contents($file, $this->prepareStub($stub, []));
+              $this->line(" Updated {$file} (it was the @wordpress/scripts 31 stub)");
+              continue;
+            }
+            if (strpos($current, '@wordpress/scripts/config/jest-unit.config') !== false) {
+              $this->warning(" Kept existing {$file}, but it requires @wordpress/scripts/config/jest-unit.config, which @wordpress/scripts 37 no longer ships: use the preset '@wordpress/jest-preset-default' with babel-jest, as the jest-config stub does");
+              continue;
+            }
+          }
           $this->warning(" Kept existing {$file} (review manually)");
           continue;
         }
@@ -5405,6 +5422,8 @@ namespace Bones {
       $this->line('   webpack auto-discovers everything under resources/assets/apps/.');
       $this->line(' • File extensions: .jsx/.tsx files in apps/ are fine; plain .js with JSX must be renamed.');
       $this->line(' • Node: @wordpress/scripts 37 needs ^22.22.2, ^24.15.0 or 26+ (check with the check-engines script).');
+      $this->line(' • JavaScript Jest tests: @wordpress/scripts 37 lints test files with Vitest rules, so `describe`');
+      $this->line('   and `expect` read as undefined: add eslint-plugin-jest and its override (its vitest-migration guide).');
     }
 
     /**

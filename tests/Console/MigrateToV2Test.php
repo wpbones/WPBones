@@ -168,6 +168,46 @@ JSON);
     $this->assertStringNotContainsString('@wordpress/scripts/config/jest-unit.config', $jest);
   }
 
+  /**
+   * The jest.config.js the stub wrote up to 3.4 requires @wordpress/scripts/config/jest-unit.config,
+   * which 37 no longer ships. Kept as it was, a re-run of the migration left `test` failing with
+   * MODULE_NOT_FOUND although the new Jest set was installed.
+   */
+  public function test_an_untouched_v2_jest_config_is_replaced_by_the_new_stub(): void
+  {
+    file_put_contents($this->fixture . '/jest.config.js', <<<'JS'
+const defaultConfig = require('@wordpress/scripts/config/jest-unit.config');
+
+module.exports = {
+  ...defaultConfig,
+  testMatch: ['**/__tests__/**/*.{ts,tsx,js,jsx}', '**/*.{test,spec}.{ts,tsx,js,jsx}'],
+  moduleDirectories: ['node_modules', 'resources/assets'],
+};
+JS);
+
+    [$status, $output] = $this->migrate();
+
+    $this->assertSame(0, $status, $output);
+    $root = getenv('BONES_SOURCE') ?: dirname(__DIR__, 2);
+    $this->assertSame(
+      (string) file_get_contents($root . '/src/Console/stubs/jest-config.stub'),
+      (string) file_get_contents($this->fixture . '/jest.config.js')
+    );
+    $this->assertStringContainsString('Updated jest.config.js', $output);
+  }
+
+  public function test_a_customised_jest_config_with_the_removed_import_is_kept_and_flagged(): void
+  {
+    $custom = "const defaultConfig = require('@wordpress/scripts/config/jest-unit.config');\n\nmodule.exports = { ...defaultConfig, verbose: true };\n";
+    file_put_contents($this->fixture . '/jest.config.js', $custom);
+
+    [$status, $output] = $this->migrate();
+
+    $this->assertSame(0, $status, $output);
+    $this->assertSame($custom, (string) file_get_contents($this->fixture . '/jest.config.js'));
+    $this->assertStringContainsString('no longer ships', $output);
+  }
+
   public function test_the_success_line_carries_one_check_mark(): void
   {
     [, $output] = $this->migrate();
