@@ -166,6 +166,7 @@ JSON);
     $jest = (string) file_get_contents($this->fixture . '/jest.config.js');
     $this->assertStringContainsString("preset: '@wordpress/jest-preset-default'", $jest);
     $this->assertStringNotContainsString('@wordpress/scripts/config/jest-unit.config', $jest);
+    $this->assertStringContainsString('passWithNoTests: true', $jest, 'a plugin with no tests yet fails yarn test');
   }
 
   /**

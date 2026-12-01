@@ -10,4 +10,7 @@ module.exports = {
   },
   testMatch: ['**/__tests__/**/*.{ts,tsx,js,jsx}', '**/*.{test,spec}.{ts,tsx,js,jsx}'],
   moduleDirectories: ['node_modules', 'resources/assets'],
+  // A plugin starts with no JavaScript tests: `yarn test` passes until it has some, instead of
+  // failing with "No tests found".
+  passWithNoTests: true,
 };
